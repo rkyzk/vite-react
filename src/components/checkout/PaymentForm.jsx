@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Spinner from "../shared/Spinner";
 import Cart from "../shared/Cart";
 import {
@@ -6,8 +6,6 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { validateAddress } from "../../store/actions";
-import { useSelector, useDispatch } from "react-redux";
 import styles from "../../styles/PaymentForm.module.css";
 import { FRONTEND_URL } from "../../constants/constants.js";
 
@@ -21,10 +19,10 @@ const PaymentForm = ({ clientSecret }) => {
   const stripe = useStripe();
   const elements = useElements();
   const [errorMessage, setErrorMessage] = useState(null);
-  const { selectedSAddrId, selectedBAddrId } = useSelector(
-    (state) => state.auth,
-  );
-  const dispatch = useDispatch();
+  // const { selectedSAddrId, selectedBAddrId } = useSelector(
+  //   (state) => state.auth,
+  // );
+  //const dispatch = useDispatch();
   const paymentElementOptions = {
     layout: "tabs",
   };
@@ -33,19 +31,6 @@ const PaymentForm = ({ clientSecret }) => {
     e.preventDefault();
     if (!stripe || !elements) {
       return;
-    }
-    let isValid = true;
-    if (selectedSAddrId === 0) {
-      isValid = await dispatch(validateAddress(true));
-    }
-    if (selectedBAddrId === -1) {
-      isValid &= await dispatch(validateAddress(false));
-    }
-    if (!isValid) {
-      setErrorMessage("Enter a valid address.");
-      return;
-    } else {
-      setErrorMessage(null);
     }
     const { error: submitError } = await elements.submit();
     const { error } = await stripe.confirmPayment({
@@ -69,10 +54,10 @@ const PaymentForm = ({ clientSecret }) => {
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="flex-col md:flex md:flex-row justify-between"
+          className="flex-col md:flex md:flex-row md:mx-auto justify-between max-w-185"
           id="payment-form"
         >
-          <div className={`${styles.CardForm} pb-3`}>
+          <div className={`${styles.CardForm} pb-3 md:pl-2`}>
             <h2
               style={{
                 fontSize: "1.1rem",
@@ -89,7 +74,7 @@ const PaymentForm = ({ clientSecret }) => {
               />
             </div>
           </div>
-          <div className={`${styles.CartItemsBox}`}>
+          <div className={`${styles.CartItemsBox} md:pr-2`}>
             <h2
               className={`${styles.CartItems}`}
               style={{

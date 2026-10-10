@@ -129,7 +129,6 @@ const Filter = ({ categoryId }) => {
           <select
             id="order-by"
             name="sort"
-            // value={sort}
             onChange={(e) => setSort(e.target.value)}
             className={`${styles.OrderBy} py-1 bg-white h-10
             sm:mt-2 border border-slate-800`}

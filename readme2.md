@@ -2,6 +2,8 @@ To do
 user5
 Password1!
 
+after creating an account, the login form shows username in the input field.
+
 log in fail twice, then do something
 Spinner needed checkout page
 save addresses in redux if new addresses entered

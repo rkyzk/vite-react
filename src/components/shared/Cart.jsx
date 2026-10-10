@@ -21,10 +21,10 @@ const Cart = ({ cartPage }) => {
 
   const handleCheckout = () => {
     if (auth && auth.user) {
-      dispatch(clearClientSecret());
-      navigate("/checkout");
+      // dispatch(clearClientSecret());
+      navigate("/address-forms");
     } else {
-      dispatch(setModal(false, "/checkout", false));
+      dispatch(setModal(false, "/address-forms", false));
       dispatch(setModalOpen());
     }
   };

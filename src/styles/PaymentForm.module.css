@@ -26,12 +26,13 @@
   }
 }
 
-@media screen and (400px <= width < 767px) {
+@media screen and (400px <= width < 768px) {
   .PaymentForm,
   .CardForm,
   .CartItemsBox {
     width: 100%;
     max-width: 360px;
+    margin: auto;
   }
 }
 

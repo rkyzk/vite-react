@@ -3,12 +3,12 @@
   margin-left: 3px;
 }
 
+.Btns {
+  background-color: rgb(122, 109, 10) !important;
+  border-radius: 5px;
+}
+
 @media screen and (min-width: 768px) {
-  .AddressSection {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-  }
   .Address {
     width: 280px;
   }

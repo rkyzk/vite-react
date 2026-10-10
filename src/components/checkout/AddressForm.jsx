@@ -4,9 +4,10 @@ import { useState, useEffect } from "react";
 import {
   sendUpdateAddressReq,
   deleteAddress,
-  validateAddress,
   storeTempAddress,
   clearAddressErrors,
+  clearFieldErrors,
+  deleteDuplicateAddressError
 } from "../../store/actions";
 import styles from "../../styles/AddressForm.module.css";
 import toast from "react-hot-toast";
@@ -27,8 +28,7 @@ const AddressForm = ({ address, isSAddr }) => {
     saveAddr: true,
   };
   const [tempAddress, setTempAddress] = useState(address || initAddr);
-  const { sAddrErrs, bAddrErrs, addrChecked, sAddressList, bAddressList } =
-    useSelector((state) => state.auth);
+  const { sAddressList, bAddressList, sAddrErrs, bAddrErrs } = useSelector((state) => state.auth);
   const [editAddr, setEditAddr] = useState(false);
   const [zip, setZip] = useState("");
   const [errMsgZip, setErrMsgZip] = useState("");
@@ -53,10 +53,10 @@ const AddressForm = ({ address, isSAddr }) => {
   };
 
   const fetchAddress = async (zip) => {
-    addrChecked && dispatch(validateAddress(tempAddress, isSAddr));
+    if (zip === "") setErrMsgZip("Enter zip code.");
     const res = await getAddress(zip);
     if (res === null) {
-      setErrMsgZip("Enter correct zip code.");
+      setErrMsgZip("Enter valid zip code.");
       clearAddr();
       return;
     }
@@ -70,35 +70,45 @@ const AddressForm = ({ address, isSAddr }) => {
     });
   };
 
+  const closeEditForm = (e) => {
+      if ((isSAddr && !e.target.classList.contains("s-addr")) ||
+          (!isSAddr && !e.target.classList.contains("b-addr"))) {
+        document.removeEventListener("mouseup", closeEditForm);
+        handleCancelEditAddress(); 
+      }
+    }
+
   const showEditForm = () => {
     setZip(tempAddress.postalCode);
     setEditAddr(true);
+    document.addEventListener("mouseup", (e) => closeEditForm(e));
   };
 
   const handleCheckZip = () => {
-    zip.length !== 7 && setErrMsgZip("Enter 7 digits");
+    zip.length !== 7 && setErrMsgZip("Enter 7 digits.");
     return;
   };
 
   const handleChangeAddress = (e) => {
     if (e.target.name === "saveAddr" || e.target.name === "defaultAddressFlg") {
+      console.log(e.target.name);
+      console.log(!tempAddress[e.target.name]);
       setTempAddress({
         ...tempAddress,
         [e.target.name]: !tempAddress[e.target.name],
       });
     } else {
+      if (["fullname", "streetAddress2", "streetAddress3"].includes(e.target.name)) {
+        dispatch(clearFieldErrors(e.target.name, isSAddr));
+      }
       setTempAddress({ ...tempAddress, [e.target.name]: e.target.value });
     }
   };
 
   const saveAddress = async () => {
-    let result = await dispatch(validateAddress(isSAddr));
+    let result = await dispatch(sendUpdateAddressReq(tempAddress, toast));
     if (result) {
-      dispatch(sendUpdateAddressReq(tempAddress));
       setEditAddr(false);
-      dispatch(clearAddressErrors(isSAddr));
-    } else {
-      return;
     }
   };
 
@@ -109,33 +119,39 @@ const AddressForm = ({ address, isSAddr }) => {
     dispatch(clearAddressErrors(isSAddr));
   };
 
-  const handleCancelEditAddress = (sAddr) => {
+  const handleCancelEditAddress = () => {
     setTempAddress({ ...address });
     setEditAddr(false);
     setErrMsgZip("");
-    dispatch(clearAddressErrors(sAddr));
+    dispatch(clearAddressErrors(isSAddr));
   };
 
   useEffect(() => {
     dispatch(storeTempAddress(tempAddress));
-    addrChecked && dispatch(validateAddress(isSAddr));
-  }, [tempAddress]);
+    console.log("fired");
+    console.log(tempAddress.saveAddr);
+    //dispatch(deleteDuplicateAddressError(isSAddr));
+  }, [tempAddress, editAddr, isSAddr ? sAddrErrs : bAddrErrs]);
+
+  useEffect(() => {
+    dispatch(clearAddressErrors(isSAddr));
+  }, []);
 
   const saveButtons = () => {
     return (
       <div className={`gap-x-1 px-2 ${isSAddr ? "s-addr" : "b-addr"}`}>
         <button
-          className="mt-2 bg-stone-600
-            text-white py-1 px-2 hover:opacity-60"
-          onClick={() => saveAddress(tempAddress)}
+          className={`${isSAddr ? "s-addr" : "b-addr"} mt-2 bg-stone-600
+            text-white py-1 px-2 hover:opacity-60`}
+          onClick={() => saveAddress()}
           style={{ borderRadius: "5px" }}
         >
           Save
         </button>
         <button
-          className="m-2 bg-stone-600 text-white py-1 px-2
-                    hover:opacity-60"
-          onClick={() => handleCancelEditAddress(isSAddr)}
+          className={`${isSAddr ? "s-addr" : "b-addr"} m-2 bg-stone-600 text-white py-1 px-2
+                    hover:opacity-60`}
+          onClick={() => handleCancelEditAddress()}
           style={{ borderRadius: "5px" }}
         >
           Cancel
@@ -177,13 +193,31 @@ const AddressForm = ({ address, isSAddr }) => {
             type="radio"
             id="defaultAddressFlg"
             name="defaultAddressFlg"
-            value="defaultAddress"
             checked={tempAddress.defaultAddressFlg}
-            onClick={(e) => handleChangeAddress(e)}
+            onClick={handleChangeAddress}
             className={`${isSAddr ? "s-addr" : "b-addr"} m-1`}
           />
         </label>
         <span>Set as default address</span>
+      </div>
+    );
+  };
+  const saveThisAddrBtn = () => {
+    return (
+      <div className="mt-1">
+        <label htmlFor="save-addr">
+          <div className="flex">
+            <input
+              type="radio"
+              id="saveAddr"
+              name="saveAddr"
+              checked={tempAddress.saveAddr}
+              onClick={handleChangeAddress}
+              className={`${isSAddr ? "s-addr" : "b-addr"} mt-1 h-3.5`}
+            />
+            <span className="leading-5 mx-1">Save this address</span>
+          </div>
+        </label>
       </div>
     );
   };
@@ -194,7 +228,7 @@ const AddressForm = ({ address, isSAddr }) => {
         id={isSAddr ? "s-addr" : "b-addr"}
         onSubmit={(e) => e.preventDefault}
         className={`${isSAddr ? "s-addr" : "b-addr"}
-          bg-neutral-300 px-2 py-1 ${styles.Form}`}
+        ${styles.Form}`}
       >
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col mt-1`}>
           <label
@@ -214,7 +248,7 @@ const AddressForm = ({ address, isSAddr }) => {
           {((isSAddr && sAddrErrs?.fullname) ||
             (!isSAddr && bAddrErrs?.fullname)) && (
             <span className="text-sm font-semibold text-red-600 mt-0">
-              Enter your full name
+              Fullname must be 2-30 characters.
             </span>
           )}
         </div>
@@ -240,13 +274,6 @@ const AddressForm = ({ address, isSAddr }) => {
               {errMsgZip}
             </span>
           )}
-          {errMsgZip.length === 0 &&
-            ((isSAddr && sAddrErrs?.postalCode) ||
-              (!isSAddr && bAddrErrs?.postalCode)) && (
-              <span className="text-sm font-semibold text-red-600 mt-0">
-                Enter zip code.
-              </span>
-            )}
         </div>
         <div
           className={`${isSAddr ? "s-addr" : "b-addr"}
@@ -263,7 +290,7 @@ const AddressForm = ({ address, isSAddr }) => {
             name="prefecture"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={tempAddress?.prefecture}
+            defaultValue={tempAddress?.prefecture}
           />
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col mt-1`}>
@@ -278,7 +305,7 @@ const AddressForm = ({ address, isSAddr }) => {
             name="city"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={tempAddress?.city}
+            defaultValue={tempAddress?.city}
           />
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col`}>
@@ -291,7 +318,7 @@ const AddressForm = ({ address, isSAddr }) => {
             name="streetAddress1"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input} mt-1`}
-            value={tempAddress?.streetAddress1}
+            defaultValue={tempAddress?.streetAddress1}
           />
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col mt-1`}>
@@ -312,7 +339,7 @@ const AddressForm = ({ address, isSAddr }) => {
           {((isSAddr && sAddrErrs?.streetAddress2) ||
             (!isSAddr && bAddrErrs?.streetAddress2)) && (
             <span className="text-sm font-semibold text-red-600 mt-0">
-              Enter street address.
+              Street address 1 must be 2-50 characters.
             </span>
           )}
         </div>
@@ -329,26 +356,17 @@ const AddressForm = ({ address, isSAddr }) => {
             value={tempAddress?.streetAddress3}
             onChange={(e) => handleChangeAddress(e)}
           />
+          {((isSAddr && sAddrErrs?.streetAddress3) ||
+            (!isSAddr && bAddrErrs?.streetAddress3)) && (
+            <span className="text-sm font-semibold text-red-600 mt-0">
+              Street address 2 must be below 50 characters.
+            </span>
+          )}
         </div>
-        <div className="mt-1">
-          <label htmlFor="save-addr">
-            <div className="flex">
-              <input
-                type="radio"
-                id="saveAddr"
-                name="saveAddr"
-                value="saveAddr"
-                checked={tempAddress.saveAddr}
-                onClick={(e) => handleChangeAddress(e)}
-                className={`${isSAddr ? "s-addr" : "b-addr"} m-1 h-3.5`}
-              />
-              <span className="leading-5">Save this address</span>
-            </div>
-          </label>
-        </div>
+        {!editAddr && saveThisAddrBtn()}
         {((isSAddr && sAddressList?.length > 0) ||
           (!isSAddr && bAddressList?.length > 0)) && <>{defaultRadioBtn()}</>}
-        {editAddr && <>{saveButtons()}</>}
+        {editAddr && saveButtons()}
       </form>
     );
   };
@@ -356,7 +374,7 @@ const AddressForm = ({ address, isSAddr }) => {
   return (
     <>
       {address && !editAddr ? (
-        <div className="flex-col">
+        <div className="flex-col py-1">
           <AddressCard address={tempAddress} />
           {editButtons()}
         </div>

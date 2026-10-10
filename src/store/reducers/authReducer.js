@@ -7,6 +7,8 @@ const initialState = {
   clientSecret: null,
   sAddrErrs: null,
   bAddrErrs: null,
+  sDuplicateAddrErrs: false,
+  bDuplicateAddrErrs: false,
   addrChecked: false,
   selectedSAddrId: 0,
   selectedBAddrId: 0,
@@ -32,26 +34,6 @@ const authReducer = (state = initialState, action) => {
       return {
         ...state,
         bAddressList: action.payload,
-      };
-    case "STORE_TEMP_BILLING_ADDRESS":
-      return {
-        ...state,
-        tempBAddress: { ...action.payload, shippingAddress: false },
-      };
-    case "STORE_TEMP_SHIPPING_ADDRESS":
-      return {
-        ...state,
-        tempSAddress: { ...action.payload, shippingAddress: true },
-      };
-    case "CLEAR_TEMP_BILLING_ADDRESS":
-      return {
-        ...state,
-        tempBAddress: null,
-      };
-    case "CLEAR_TEMP_SHIPPING_ADDRESS":
-      return {
-        ...state,
-        tempSAddress: null,
       };
     case "DELETE_S_ADDRESS":
       return {
@@ -111,10 +93,35 @@ const authReducer = (state = initialState, action) => {
         selectedSAddrId: 0,
         selectedBAddrId: 0,
       };
-    case "SET_COMMAND_IDX":
+        case "STORE_TEMP_BILLING_ADDRESS":
       return {
         ...state,
-        commandIdx: action.payload,
+        tempBAddress: { ...action.payload, shippingAddress: false },
+      };
+    case "STORE_TEMP_SHIPPING_ADDRESS":
+      return {
+        ...state,
+        tempSAddress: { ...action.payload, shippingAddress: true },
+      };
+    case "CLEAR_TEMP_BILLING_ADDRESS":
+      return {
+        ...state,
+        tempBAddress: null,
+      };
+    case "CLEAR_TEMP_SHIPPING_ADDRESS":
+      return {
+        ...state,
+        tempSAddress: null,
+      };
+    case "SET_SADDR_DUPLICATE_ERROR":
+      return {
+        ...state,
+        sDuplicateAddrErrs: action.payload,
+      };
+    case "SET_BADDR_DUPLICATE_ERROR":
+      return {
+        ...state,
+        bDuplicateAddrErrs: action.payload,
       };
     default:
       return state;

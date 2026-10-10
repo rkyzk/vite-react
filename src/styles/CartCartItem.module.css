@@ -20,6 +20,7 @@
 
 .Btns {
   background-color: rgb(122, 109, 10);
+  border-radius: 5px;
 }
 
 .Qty,

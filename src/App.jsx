@@ -7,7 +7,8 @@ import Navbar from "./components/shared/Navbar";
 import Footer from "./components/shared/Footer";
 // import About from "./components/About";
 import Cart from "./components/shared/Cart";
-import Checkout from "./components/checkout/Checkout";
+import CheckoutAddressForm from "./components/checkout/CheckoutAddressForm";
+import PaymentInformationPage from "./components/checkout/PaymentInformationPage";
 import OrderHistory from "./components/orderHistory/OrderHistory";
 import OrderConfirmation from "./components/orderConfirmation/OrderConfirmation";
 import { Toaster } from "react-hot-toast";
@@ -38,7 +39,8 @@ function App() {
               <Route path="/cart" element={<Cart cartPage />} />
               <Route path="/product/:id" element={<ProductDetail />} />
               {/* <Route path="/" element={<PrivateRoute />}> */}
-              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/address-forms" element={<CheckoutAddressForm />} />
+              <Route path="/checkout" element={<PaymentInformationPage />} />
               <Route path="/order-confirm" element={<OrderConfirmation />} />
               <Route path="/order-history" element={<OrderHistory />} />
               {/* </Route> */}

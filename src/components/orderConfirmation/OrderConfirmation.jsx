@@ -25,9 +25,6 @@ const OrderConfirmation = () => {
   const dispatch = useDispatch();
 
   useEffect(() => {
-    console.log("useEffect fired");
-    console.log(clientSecret);
-    console.log(user);
     if (
       user &&
       paymentIntent &&
@@ -46,7 +43,6 @@ const OrderConfirmation = () => {
       if (selectedSAddrId === 0 || selectedBAddrId === -1) {
         // If new address has been entered, include the address data
         // in the order request.
-        console.log("dispatching send order req");
         dispatch(sendOrderWithNewAddresses(sendData, toast));
       } else {
         dispatch(sendOrder(sendData, toast));

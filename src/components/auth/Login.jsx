@@ -38,7 +38,7 @@ const Login = () => {
     e.preventDefault();
     let result = await dispatch(sendLoginRequest(data, toast, setLoader));
     if (result) {
-      if (destPath === "") {
+      if (!destPath || destPath === "/address-forms") {
         dispatch(getUserAddress());
       }
       if (destPath !== "/order-confirm" && destPath !== "/order-history") {

@@ -43,7 +43,7 @@ const ProductCard = ({
         </div>
       </Link>
       <div className="-mt-3 flex justify-center gap-2">
-        {isAvailable && (
+        {isAvailable !== 0 && (
           <div>
             <label className="mt-1 mr-1" htmlFor="quantity">
               Quantity
