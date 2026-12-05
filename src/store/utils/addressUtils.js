@@ -1,5 +1,3 @@
-import api from "../../api/axiosDefaults";
-
 /**
  * Validate address by size.
  * If the size doesn't match below, set errors.
@@ -49,7 +47,6 @@ export const checkForDuplicateAddress = async (address, dispatch, getState) => {
     delete addrData["user"];
     delete addrData["updateDate"];
     if (JSON.stringify(addrData) === JSON.stringify(input)) {
-      console.log("same address");
       if (address.shippingAddress) {
         dispatch({ type: "SET_SADDR_DUPLICATE_ERROR", payload: true, });
         dispatch({ type: "SET_SELECTED_SADDRESS", payload: addr.addressId });
@@ -59,7 +56,6 @@ export const checkForDuplicateAddress = async (address, dispatch, getState) => {
         dispatch({ type: "SET_SELECTED_BADDRESS", payload:  addr.addressId });
         localStorage.setItem("auth", JSON.stringify(getState().auth));
       }
-      console.log("returning false");
       return false;
     }
   })
@@ -77,31 +73,29 @@ export const trimAddressFields = (address) => {
 }
 
 export const updateAddressList = async (oldList, newAddress) => {
-  console.log("78");
-  let newList = [];
-  if (oldList[0].defaultAddressFlg && !newAddress.defaultAddressFlg) {
+  let newList = oldList.filter((address) => address.addressId !== newAddress.addressId);
+  if (newList[0].defaultAddressFlg && !newAddress.defaultAddressFlg) {
     // If the fist address in old list is the default address,
-    // and the new address is not default address, and 
+    // and the new address is not default address
     newList = [
-      ...oldList.slice(0, 1),
+      ...newList.slice(0, 1),
       newAddress,
-      ...oldList.slice(1)
+      ...newList.slice(1)
     ];
   } else {
-    newList = [...oldList];
-    if (oldList[0].defaultAddressFlg) {
+    if (newList[0].defaultAddressFlg) {
       // If the fist address in the old list is the default address,
       // set the default address flag to false.
-      newList[0].defaultAddressFlg = false;
+      newList = [ { ...newList[0], defaultAddressFlg: false, },
+                ...newList.slice(1), newAddress];
+    } else {
+      // Unshift address
+      newList.unshift(newAddress);
     }
-    // Unshift address
-    newList.unshift(newAddress);
-    console.log(newList);
   }
   if (newList.length > 3) {
     // if there are more than 3 addresses in the list, remove the oldest (last) one.
     newList.pop();
-    console.log(newList);
   }
   return newList;
 }

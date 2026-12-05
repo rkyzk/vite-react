@@ -501,30 +501,39 @@ export const sendUpdateAddressReq = (address, toast) => async (dispatch, getStat
   let result = await validateAddress(address);
   if (!result) return false;
   let id = address.addressId;
+  let data;
   try {
     // need to take care of JWT 
-    const { data } = await api.put(`/addresses/${id}`, address);
+    const response = await api.put(`/addresses/${id}`, address);
+    data = response.data;
   } catch (error) {
     console.log(error?.response?.data?.message);
     toast.error("There was an error.  Please try again.");
     return false;
   }
-  let type = address.shippingAddress
-    ? "SET_SELECTED_SADDRESS"
-    : "SET_SELECTED_BADDRESS";
-  address.defaultAddressFlg && dispatch({ type: type, payload: address.addressId });
-  // let storeAddrType = address.shippingAddress
-  //   ? "STORE_TEMP_SHIPPING_ADDRESS"
-  //   : "STORE_TEMP_BILLING_ADDRESS";
-  // dispatch({ type: storeAddrType, payload: address });
-  // update addressList
+  // update selected address
+  address.shippingAddress
+    ? dispatch({ type: "SET_SELECTED_SADDRESS", payload: address.addressId })
+    : dispatch({ type: "SET_SELECTED_BADDRESS", payload: address.addressId });
+  // update tempAddress
+  address.shippingAddress
+    ? dispatch({ type: "STORE_TEMP_SHIPPING_ADDRESS", payload: data })
+    : dispatch({ type: "STORE_TEMP_BILLING_ADDRESS", payload: data });
+  // update address list
   let oldList = address.shippingAddress
     ? getState().auth.sAddressList
     : getState().auth.bAddressList;
   let storeListType = address.shippingAddress
-    ? "STORE_SADDRESSLIST"
-    : "STORE_BADDRESSLIST";
-  dispatch({ type: storeListType, payload: newList });
+      ? "STORE_SADDRESSLIST"
+      : "STORE_BADDRESSLIST";
+  if (oldList.length > 0) {
+    let newList = [];
+    newList = await updateAddressList(oldList, data);
+    dispatch({ type: storeListType, payload: newList });
+  } else {
+    // if old list is empty
+    dispatch({ type: storeListType, payload: [data] });
+  }
   localStorage.setItem("auth", JSON.stringify(getState().auth));
   return true;
 };
@@ -622,7 +631,7 @@ export const saveNewAddresses = (toast) => async (dispatch, getState) => {
         if (trimmedAddress.saveAddr) {
           // if "save this address" is checked, add user information
           let address = { ...trimmedAddress, user: { userId: user.id }, };
-          addressList.push(address);console.log("626");
+          addressList.push(address);
         } else {
           addressList.push(trimmedAddress);
         }
@@ -635,7 +644,6 @@ export const saveNewAddresses = (toast) => async (dispatch, getState) => {
     let trimmedAddress = await trimAddressFields(tempBAddress);
     // if the same address has been registered, set error.
     bAddrBoo = await checkForDuplicateAddress(trimmedAddress, dispatch, getState);
-    console.log("638 " + bAddrBoo);
     if (bAddrBoo) {
       if (validateAddress(trimmedAddress, dispatch, getState)) {
         if (trimmedAddress.saveAddr) {
@@ -648,9 +656,7 @@ export const saveNewAddresses = (toast) => async (dispatch, getState) => {
       }
     }
   }
-  console.log("651 " + sAddrBoo + " " + bAddrBoo);
   if (!sAddrBoo || !bAddrBoo) {
-    console.log("652");
     return false;
   }
   let respAddrList;
@@ -667,7 +673,8 @@ export const saveNewAddresses = (toast) => async (dispatch, getState) => {
   for (let address of respAddrList.data) {
     if (address.shippingAddress) {
       if (sAddressList.length > 0) {
-        sAddressArray = updateAddressList(sAddressArray, address);
+        sAddressArray = await updateAddressList(sAddressArray, address);
+        console.log(sAddressArray);
       } else {
         sAddressArray = [address];
       }
@@ -675,7 +682,7 @@ export const saveNewAddresses = (toast) => async (dispatch, getState) => {
       dispatch({ type: "STORE_SADDRESSLIST", payload: sAddressArray });
     } else {
       if (bAddressList.length > 0) {
-        bAddressArray = updateAddressList(bAddressArray, address);
+        bAddressArray = await updateAddressList(bAddressArray, address);
       } else {
         bAddressArray = [address];
       }

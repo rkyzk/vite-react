@@ -5,7 +5,7 @@ const customAxios = (contentType) => {
   const axiosInstance = axios.create({
     baseURL: "http://localhost:8080/api",
     // baseURL: "https://wild-blossom-garden.org/api",
-    withCredentials: "true",
+    withCredentials: true,
     headers: {
       "Content-Type": contentType,
     },

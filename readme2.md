@@ -2,6 +2,7 @@ To do
 user5
 Password1!
 
+address edit, then select that address
 after creating an account, the login form shows username in the input field.
 
 log in fail twice, then do something

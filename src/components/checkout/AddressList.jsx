@@ -1,5 +1,4 @@
 import { useSelector, useDispatch } from "react-redux";
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AddressForm from "./AddressForm";
 import { changeSelectedAddr, saveNewAddresses, deleteDuplicateAddressError } from "../../store/actions";
@@ -10,9 +9,9 @@ import { toast } from "react-hot-toast";
 const AddressList = () => {
   const { sAddressList, bAddressList, selectedSAddrId, selectedBAddrId,
     sDuplicateAddrErrs, bDuplicateAddrErrs } = useSelector((state) => state.auth);
-  const [billAddrCheck, setBillAddrCheck] = useState(true);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
   const handleSelectAddress = (e, isSAddr) => {
     dispatch(deleteDuplicateAddressError(isSAddr));
     dispatch(changeSelectedAddr(isSAddr, Number(e.target.value)));
@@ -21,10 +20,8 @@ const AddressList = () => {
   const handleSaveAddressData = async() => {
     let result = true;
     if (selectedSAddrId === 0 || selectedBAddrId === -1) {
-      console.log("addres list 24");
       result = await dispatch(saveNewAddresses(toast));
     }
-    console.log(result);
     if (result) navigate("/checkout"); 
   }
 

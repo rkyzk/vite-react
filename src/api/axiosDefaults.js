@@ -4,7 +4,7 @@ import axios from "axios";
 const api = axios.create({
   baseURL: "http://localhost:8080/api",
   // baseURL: "https://wild-blossom-garden.org/api",
-  withCredentials: "true",
+  withCredentials: true,
 });
 
 export default api;
