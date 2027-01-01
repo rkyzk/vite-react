@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
   setModal,
-  getUserAddress,
+  getUserAddressList,
   sendLoginRequest,
 } from "../../store/actions";
 import Spinner from "../shared/Spinner";
@@ -36,10 +36,11 @@ const Login = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    console.log("abc");
     let result = await dispatch(sendLoginRequest(data, toast, setLoader));
     if (result) {
       if (!destPath || destPath === "/address-forms") {
-        dispatch(getUserAddress());
+        dispatch(getUserAddressList());
       }
       if (destPath !== "/order-confirm" && destPath !== "/order-history") {
         destPath !== "" ? navigate(destPath) : navigate(path);

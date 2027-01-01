@@ -1,26 +1,34 @@
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import AddressForm from "./AddressForm";
-import { changeSelectedAddr, saveNewAddresses, deleteDuplicateAddressError } from "../../store/actions";
+import { changeSelectedAddr, validateAddressData } from "../../store/actions";
 import styles from "../../styles/AddressList.module.css";
 import Box from "@mui/material/Box";
-import { toast } from "react-hot-toast";
 
 const AddressList = () => {
   const { sAddressList, bAddressList, selectedSAddrId, selectedBAddrId,
-    sDuplicateAddrErrs, bDuplicateAddrErrs } = useSelector((state) => state.auth);
+    sDuplicateAddrErrs, bDuplicateAddrErrs, editedSAddrId, editedBAddrId, tempSAddress, tempBAddress } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const handleSelectAddress = (e, isSAddr) => {
-    dispatch(deleteDuplicateAddressError(isSAddr));
-    dispatch(changeSelectedAddr(isSAddr, Number(e.target.value)));
-  };
+    dispatch(changeSelectedAddr(isSAddr, Number(e.target.value)));    
+  };    
 
-  const handleSaveAddressData = async() => {
+  const validateAddresses = async() => {
     let result = true;
-    if (selectedSAddrId === 0 || selectedBAddrId === -1) {
-      result = await dispatch(saveNewAddresses(toast));
+    // if the input address will not be used, delete tempSAddress and tempBAddress
+    if (tempSAddress && editedSAddrId !== null) {
+      dispatch({ type: "STORE_TEMP_SHIPPING_ADDRESS", payload: null });
+    }
+    if (editedSAddrId !== null) {
+      result = await dispatch(validateAddressData(true, tempSAddress));
+    }
+    if (tempBAddress && editedBAddrId !== null) {
+      dispatch({ type: "STORE_TEMP_BILLING_ADDRESS", payload: null });
+    } 
+    if (editedBAddrId !== null) {
+      result = await dispatch(validateAddressData(false, tempBAddress));
     }
     if (result) navigate("/checkout"); 
   }
@@ -67,14 +75,14 @@ const AddressList = () => {
                 type="radio"
                 id="selected-addr0"
                 name="selected-addr0"
-                value="0"
                 checked={selectedSAddrId === 0}
+                value={0}
                 onChange={(e) => handleSelectAddress(e, true)}
                 className="m-1"
               />
               <span>Ship to another address</span>
             </label>
-            {sAddressList && selectedSAddrId === 0 && <AddressForm isSAddr />}
+            {selectedSAddrId === 0 && <AddressForm address={tempSAddress ? tempSAddress : null} isSAddr />}
           </div>
         )}
         {sDuplicateAddrErrs &&
@@ -98,7 +106,7 @@ const AddressList = () => {
               type="radio"
               id="selected-b-addr0"
               name="selected-b-addr0"
-              value="0"
+              value={0}
               checked={selectedBAddrId === 0}
               onChange={(e) => handleSelectAddress(e, false)}
             />
@@ -132,7 +140,7 @@ const AddressList = () => {
             type="radio"
             id="selected-b-addr-1"
             name="selected-b-addr-1"
-            value="-1"
+            value={-1}
             checked={selectedBAddrId === -1}
             onChange={(e) => handleSelectAddress(e, false)}
           />
@@ -145,12 +153,12 @@ const AddressList = () => {
             </span>
           </div>
         )}
-        {selectedBAddrId === -1 && <AddressForm />}
+        {selectedBAddrId === -1 && <AddressForm address={tempBAddress ? tempBAddress : null} />}
       </div>
       <div className="mt-1">
         <button
           className={`${styles.Btns} mt-1 py-1 px-2 text-white hover:opacity-60`}
-          onClick={() => handleSaveAddressData()}
+          onClick={validateAddresses}
         >
           Enter Payment Information
         </button>

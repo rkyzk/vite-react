@@ -1,8 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { sendLogoutRequest } from "../../store/actions";
 import { useDispatch, useSelector } from "react-redux";
-import { Menu, MenuItem } from "@mui/material";
-import BackDrop from "./BackDrop";
 import toast from "react-hot-toast";
 import styles from "../../styles/UserMenu.module.css";
 import { useState } from "react";

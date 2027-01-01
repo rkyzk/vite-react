@@ -1,7 +1,9 @@
 import ProductCard from "./ProductCard";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FaExclamationTriangle } from "react-icons/fa";
+import { fetchProducts } from "../../store/actions";
 import useProductFilter from "../../hooks/useProductFilter";
 import Filter from "./Filter";
 import PaginationSection from "../shared/PaginationSection";
@@ -14,8 +16,12 @@ const Products = () => {
   );
   const { products, pagination } = useSelector((state) => state.products);
   const [searchParams] = useSearchParams();
+  const dispatch = useDispatch();
   useProductFilter();
-  console.log("products page");
+
+  useEffect(() => {
+    dispatch(fetchProducts());
+  },[]);
 
   return (
     <>

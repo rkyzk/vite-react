@@ -1,54 +1,13 @@
-import { useDispatch, useSelector } from "react-redux";
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
-import {
-  sendOrder,
-  sendOrderWithNewAddresses,
-  getUserAddress,
-} from "../../store/actions";
+import { useSelector, useDispatch } from "react-redux";
 import AddressCard from "../checkout/AddressCard";
 import OrderedItemsTable from "./OrderedItemsTable";
 import styles from "../../styles/OrderConfirmation.module.css";
-import toast from "react-hot-toast";
+
+// window.history.replaceState({}, '', '/order-complete')
 
 const OrderConfirmation = () => {
-  const location = useLocation();
-  const searchParams = new URLSearchParams(location.search);
-  const paymentIntent = searchParams.get("payment_intent");
-  const clientSecret = searchParams.get("payment_intent_client_secret");
-  const redirectStatus = searchParams.get("redirect_status");
-  const { cart } = useSelector((state) => state.carts);
-  const { order } = useSelector((state) => state.order);
-  const { selectedSAddrId, selectedBAddrId, user } = useSelector(
-    (state) => state.auth,
-  );
-  const dispatch = useDispatch();
 
-  useEffect(() => {
-    if (
-      user &&
-      paymentIntent &&
-      clientSecret &&
-      redirectStatus &&
-      cart &&
-      cart.length > 0
-    ) {
-      const sendData = {
-        pgName: "Stripe",
-        pgPaymentId: paymentIntent,
-        pgStatus: "succeeded",
-        pgResponseMessage: "Payment successful",
-      };
-      console.log(selectedSAddrId);
-      if (selectedSAddrId === 0 || selectedBAddrId === -1) {
-        // If new address has been entered, include the address data
-        // in the order request.
-        dispatch(sendOrderWithNewAddresses(sendData, toast));
-      } else {
-        dispatch(sendOrder(sendData, toast));
-      }
-    }
-  }, [user]);
+  const { order } = useSelector((state) => state.order);
 
   return (
     <>
@@ -84,7 +43,7 @@ const OrderConfirmation = () => {
               >
                 Shipping address:
               </span>
-              <AddressCard address={order.shippingAddr} />
+              <AddressCard address={order.shippingAddress} />
             </div>
             <div>
               <span
@@ -96,10 +55,10 @@ const OrderConfirmation = () => {
               >
                 Billing Address:
               </span>
-              {order.billingAddr?.fullname.length > 0 ? (
-                <AddressCard address={order.billingAddr} />
+              {order.billingAddress ? (
+                <AddressCard address={order.billingAddress} />
               ) : (
-                <p>Same as shipping address.</p>
+                <p>Same as shipping address</p>
               )}
             </div>
           </div>

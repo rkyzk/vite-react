@@ -13,7 +13,6 @@ export const fetchProducts = (queryString) => async (dispatch, getState) => {
   });
   try {
     const { data } = await api.get(`/public/products${queryString}`);
-    console.log("fetching prod");
     dispatch({
       type: "FETCH_PRODUCTS",
       payload: data.content,
@@ -143,14 +142,14 @@ export const updateCartAddQty = (id, qty, toast) => (dispatch, getState) => {
   let productData = products.find((item) => item.id === id);
   let item = cart.find((item) => item.id === id);
   let newQty = item ? item.purchaseQty + qty : qty;
-  const isQuantityInStock = newQty <= productData.quantity;
+  const isQuantityInStock = newQty <= productData.stock;
   if (isQuantityInStock) {
     dispatch({
       type: "UPDATE_CART",
       payload: {
         ...productData,
         purchaseQty: newQty,
-        quantity: productData.quantity - qty,
+        stock: productData.stock - qty,
       },
     });
     toast.success("Item has been added to your cart.");
@@ -169,7 +168,7 @@ export const updateCart = (id, qty, toast) => (dispatch, getState) => {
   let oldPurchaseQty = cartItemData.purchaseQty;
   let qtyAdded = qty - oldPurchaseQty;
   if (cartItemData) {
-    isQuantityInStock = qtyAdded <= cartItemData.quantity;
+    isQuantityInStock = qtyAdded <= cartItemData.stock;
   } else {
     // normally impossible
   }
@@ -179,7 +178,7 @@ export const updateCart = (id, qty, toast) => (dispatch, getState) => {
       payload: {
         ...cartItemData,
         purchaseQty: qty,
-        quantity: cartItemData.quantity - qtyAdded,
+        stock: cartItemData.quantity - qtyAdded,
       },
     });
     toast.success("Product quantity in the card has been updated.");
@@ -187,7 +186,7 @@ export const updateCart = (id, qty, toast) => (dispatch, getState) => {
   }
 };
 
-/** カートから商品を削除 */
+/** カートから商品を削除 update stock!!!! */
 export const removeItemFromCart = (prodId) => (dispatch, getState) => {
   dispatch({
     type: "REMOVE_FROM_CART",
@@ -196,82 +195,9 @@ export const removeItemFromCart = (prodId) => (dispatch, getState) => {
   localStorage.setItem("cartItems", JSON.stringify(getState().carts.cart));
 };
 
-/**
- * 注文する
- * 住所データを含まない。
- * （登録済みの住所が使われる）
- */
-export const sendOrder = (data, toast) => async (dispatch, getState) => {
-  const { cart } = getState().carts;
-  const totalPrice = cart.reduce(
-    (acc, curr) => acc + curr?.price * curr?.purchaseQty,
-    0,
-  );
-  const items = cart.map((item) => {
-    return { product: { ...item }, quantity: item.purchaseQty };
-  });
-  // get shipping and billing addresses
-  let { selectedSAddrId, selectedBAddrId } = getState().auth;
-  const sendData = {
-    shippingAddressId: selectedSAddrId,
-    billingAddressId: selectedBAddrId,
-    cartDTO: {
-      cartItems: items,
-      totalPrice: totalPrice,
-    },
-    pgName: data.pgName,
-    pgPaymentId: data.pgPaymentId,
-    pgStatus: data.pgStatus,
-    pgResponseMessage: data.pgResponseMessage,
-  };
-  while (true) {
-    try {
-      const response = await api.post(`/order`, sendData);
-      if (response.data) {
-        dispatch({ type: "STORE_ORDER_SUMMARY", payload: response.data });
-        dispatch({ type: "CLEAR_CART" });
-        dispatch({ type: "CLEAR_TEMP_BILLING_ADDRESS" });
-        dispatch({ type: "CLEAR_TEMP_SHIPPING_ADDRESS" });
-        dispatch({ type: "SET_ADDR_CHECKED_FALSE" });
-        dispatch({ type: "CLEAR_SELECTED_ADDRESS" });
-        dispatch({ type: "REMOVE_CLIENT_SECRET" });
-      }
-      localStorage.setItem("cart", null);
-      localStorage.setItem("auth", JSON.stringify(getState().auth));
-    } catch (error) {
-      // If JWT has expired, set commandIdx = 1 so a request will be sent
-      // to regenerate JWT.
-      if (error.status === 420) {
-        // If JWT has expired (status code = 420), request to refresh JWT,
-        let result = await sendRefreshJwt(
-          toast,
-          "/order-confirm",
-          dispatch,
-          getState,
-        );
-        if (result) {
-          continue; // if JWT was refreshed, send order again.
-        } else {
-          break; // If refresh token has expired, exit the loop.
-        }
-      } else {
-        dispatch({
-          type: "IS_ERROR",
-          payload: {
-            errorMessage: "There was an error. Please try again.",
-            page: "order-confirmation",
-          },
-        });
-        break;
-      }
-    }
-  }
-};
-
-/** Send request to place order (including new address data) */
-export const sendOrderWithNewAddresses =
+/** Send request to place order */
+export const sendOrder =
   (data, toast) => async (dispatch, getState) => {
-    const id = getState().auth.user.id;
     const cart = getState().carts.cart;
     const totalPrice = cart.reduce(
       (acc, curr) => acc + curr?.price * curr?.purchaseQty,
@@ -280,63 +206,75 @@ export const sendOrderWithNewAddresses =
     const items = cart.map((item) => {
       return { product: { ...item }, quantity: item.purchaseQty };
     });
-    const { tempSAddress, tempBAddress, selectedSAddrId, selectedBAddrId } =
-      getState().auth;
-    const address = {
-      addressId: 0,
-      fullname: "",
-      defaultAddressFlg: false,
-      shippingAddress: true,
-      streetAddress1: "",
-      streetAddress2: "",
-      streetAddress3: "",
-      city: "",
-      prefecture: "",
-      postalCode: "",
-      saveAddr: true,
-    };
-    let sAddress = null;
-    if (selectedSAddrId === 0) {
-      let user = tempSAddress.saveAddr ? { userId: id } : null;
-      sAddress = { ...tempSAddress, addressId: selectedSAddrId, user: user };
+    const { tempSAddress, tempBAddress, selectedSAddrId, selectedBAddrId,
+      sAddressList, bAddressList
+     } = getState().auth;
+
+    // billing address
+    let bAddr = null;
+    if (tempBAddress) {
+      // registered address is edited
+      bAddr = {...tempBAddress};
+    } else if (selectedBAddrId > 0) {
+      // registered address is used
+      bAddr = { addressId: selectedBAddrId, fullname: null, };
     }
-    let bAddress = null;
-    if (selectedBAddrId === -1) {
-      let user = tempBAddress.saveAddr ? { userId: id } : null;
-      bAddress = { ...tempBAddress, addressId: selectedBAddrId, user: user };
-    }
+    console.log("bAddr: ", bAddr);
+    // If selectedBAddrId is 0, set bAddr stays null.
     const sendData = {
       shippingAddressDTO:
-        selectedSAddrId === 0
-          ? sAddress
-          : { ...address, addressId: selectedSAddrId },
-      billingAddressDTO:
-        selectedBAddrId === -1
-          ? bAddress
-          : { ...address, addressId: selectedBAddrId },
+        tempSAddress !== null
+          ? { ...tempSAddress }
+          : { addressId: selectedSAddrId, fullname: null, },
+      billingAddressDTO: bAddr,
       cartDTO: {
         cartItems: items,
         totalPrice: totalPrice,
       },
       pgName: data.pgName,
-      pgPaymentId: data.pgPaymentId,
+      pgPaymentId: data.pgPaymentId.id,
       pgStatus: data.pgStatus,
       pgResponseMessage: data.pgResponseMessage,
     };
     while (true) {
       try {
-        const response = await api.post(`/order/newaddresses`, sendData);
+        const response = await api.post(`/order`, sendData);
         if (response.data) {
           dispatch({ type: "STORE_ORDER_SUMMARY", payload: response.data });
           dispatch({ type: "CLEAR_CART" });
           dispatch({ type: "CLEAR_TEMP_BILLING_ADDRESS" });
           dispatch({ type: "CLEAR_TEMP_SHIPPING_ADDRESS" });
+          dispatch({ type: "CLEAR_SADDRESS_ERRORS" });
+          dispatch({ type: "CLEAR_BADDRESS_ERRORS" });
           dispatch({ type: "SET_ADDR_CHECKED_FALSE" });
           dispatch({ type: "REMOVE_CLIENT_SECRET" });
         }
-        localStorage.setItem("cart", null);
+        // save address data in Redux
+        if (response.data.shippingAddress.saveAddr) {
+          let sAddrList;
+          if (sAddressList?.length > 0) {
+            sAddrList = sAddressList.length < 5 ? [...sAddressList] : [...sAddressList].slice(0, 4);
+            sAddrList = await updateAddressList(sAddrList, response.data.shippingAddress);
+          } else {
+            sAddrList = [response.data.shippingAddress];
+          }
+          dispatch({ type: "STORE_SADDRESSLIST", payload: sAddrList });
+          dispatch({ type: "SET_SELECTED_SADDRESS", payload: response.data.shippingAddress.addressId });
+        }  
+        if (response.data.billingAddress?.saveAddr) {
+          let bAddrList;
+          if (bAddressList?.length > 0) {
+            bAddrList = bAddressList.length < 5 ? [...bAddressList] : [...bAddressList].slice(0, 4);
+            bAddrList = await updateAddressList(bAddrList, response.data.billingAddress);
+          } else {
+            bAddrList = [response.data.billingAddress];
+          }
+          dispatch({ type: "STORE_BADDRESSLIST", payload: bAddrList });
+          dispatch({ type: "SET_SELECTED_BADDRESS", payload: response.data.billingAddress.addressId });
+        }
+        localStorage.setItem("carts", JSON.stringify(getState().carts));
         localStorage.setItem("auth", JSON.stringify(getState().auth));
-        return true;
+        break;
       } catch (error) {
         if (error.status === 420) {
           // If JWT has expired (status code = 420), request to refresh JWT,
@@ -417,13 +355,12 @@ export const sendLogoutRequest =
   (navigate, toast) => async (dispatch, getState) => {
     const { user } = getState().auth;
     await api.post(`/auth/signout/${user.id}`);
-    dispatch({ type: "LOGOUT_USER" });
+    if (navigate) await navigate(`/`);
+    await dispatch({ type: "LOGOUT_USER" });
     localStorage.setItem("auth", null);
-    toast.success("You've been logged out.");
     dispatch({
       type: "CLEAR_ERROR_MESSAGE",
-    });
-    if (navigate) navigate(`/`);
+    });  
   };
 
 /** Send register request */
@@ -459,83 +396,34 @@ export const sendRegisterRequest =
   };
 
 /** Get addresses of logged in user and store them in Redux. */
-export const getUserAddress = () => async (dispatch, getState) => {
+export const getUserAddressList = () => async (dispatch, getState) => {
   try {
     const { data } = await api.get(`/user/addresses`);
     let sList = [];
-    let bList = [];
-    let selectedSId = 0;
-    let selectedBId = 0;
+    let bList = [];  
     data?.map((address) => {
-      if (address.shippingAddress) {
-        // set the last updated address as selected address.
-        if (selectedSId === 0) selectedSId = address.addressId;
-        // if default address exists, set it as selected address.
-        if (address.defaultAddressFlg) selectedSId = address.addressId;
-        sList.push(address);
+      if (address.shippingAddr) {
+        sList.push({...address, saveAddr: true});
       } else {
-        if (selectedBId === 0) selectedBId = address.addressId;
-        if (address.defaultAddressFlg) selectedBId = address.addressId;
-        bList.push(address);
+        bList.push({...address, saveAddr: true});
       }
     });
-    sList && dispatch({ type: "STORE_SADDRESSLIST", payload: sList });
-    bList && dispatch({ type: "STORE_BADDRESSLIST", payload: bList });
-    dispatch({
-      type: "SET_SELECTED_SADDRESS",
-      payload: selectedSId,
-    });
-    dispatch({
-      type: "SET_SELECTED_BADDRESS",
-      payload: selectedBId,
-    });
-    dispatch({ type: "INITIALIZE_BADDRESS_EQUALS_SADDRESS" });
+    if (sList.length > 0) {
+      dispatch({ type: "STORE_SADDRESSLIST", payload: sList });
+      dispatch({ type: "SET_SELECTED_SADDRESS", payload: sList[0].addressId });
+    } else {
+      dispatch({ type: "SET_SELECTED_SADDRESS", payload: 0 });
+    }
+    if (bList.length > 0) {
+      dispatch({ type: "STORE_BADDRESSLIST", payload: bList });
+      dispatch({ type: "SET_SELECTED_BADDRESS", payload: bList[0].addressId });
+    } else {
+      dispatch({ type: "SET_SELECTED_BADDRESS", payload: 0 });
+    }
     localStorage.setItem("auth", JSON.stringify(getState().auth));
   } catch (error) {
     console.log(error.response?.data?.message);
   }
-};
-
-/** Send request to updated address */
-export const sendUpdateAddressReq = (address, toast) => async (dispatch, getState) => {
-  let result = await validateAddress(address);
-  if (!result) return false;
-  let id = address.addressId;
-  let data;
-  try {
-    // need to take care of JWT 
-    const response = await api.put(`/addresses/${id}`, address);
-    data = response.data;
-  } catch (error) {
-    console.log(error?.response?.data?.message);
-    toast.error("There was an error.  Please try again.");
-    return false;
-  }
-  // update selected address
-  address.shippingAddress
-    ? dispatch({ type: "SET_SELECTED_SADDRESS", payload: address.addressId })
-    : dispatch({ type: "SET_SELECTED_BADDRESS", payload: address.addressId });
-  // update tempAddress
-  address.shippingAddress
-    ? dispatch({ type: "STORE_TEMP_SHIPPING_ADDRESS", payload: data })
-    : dispatch({ type: "STORE_TEMP_BILLING_ADDRESS", payload: data });
-  // update address list
-  let oldList = address.shippingAddress
-    ? getState().auth.sAddressList
-    : getState().auth.bAddressList;
-  let storeListType = address.shippingAddress
-      ? "STORE_SADDRESSLIST"
-      : "STORE_BADDRESSLIST";
-  if (oldList.length > 0) {
-    let newList = [];
-    newList = await updateAddressList(oldList, data);
-    dispatch({ type: storeListType, payload: newList });
-  } else {
-    // if old list is empty
-    dispatch({ type: storeListType, payload: [data] });
-  }
-  localStorage.setItem("auth", JSON.stringify(getState().auth));
-  return true;
 };
 
 /** Get order history of the user */
@@ -607,93 +495,17 @@ export const fetchOrderHistory =
   };
 
 /** 
- * send request to save new addresses
+ * validate Address
  */
-export const saveNewAddresses = (toast) => async (dispatch, getState) => {
-  const {
-    sAddressList,
-    bAddressList,
-    tempSAddress,
-    tempBAddress,
-    selectedSAddrId,
-    selectedBAddrId,
-    user,
-  } = getState().auth;
-  let sAddrBoo = true;
-  let bAddrBoo = true;
-  let addressList = [];
-  if (selectedSAddrId === 0) {
-    let trimmedAddress = await trimAddressFields(tempSAddress);
-    // if the same address has been registered, set error.
-    sAddrBoo = await checkForDuplicateAddress(trimmedAddress, dispatch, getState);
-    if (sAddrBoo) {
-      if (validateAddress(trimmedAddress, dispatch, getState)) {
-        if (trimmedAddress.saveAddr) {
-          // if "save this address" is checked, add user information
-          let address = { ...trimmedAddress, user: { userId: user.id }, };
-          addressList.push(address);
-        } else {
-          addressList.push(trimmedAddress);
-        }
-      } else {
-        sAddrBoo = false;
-      }
-    }
-  }
-  if (selectedBAddrId === -1) {
-    let trimmedAddress = await trimAddressFields(tempBAddress);
-    // if the same address has been registered, set error.
-    bAddrBoo = await checkForDuplicateAddress(trimmedAddress, dispatch, getState);
-    if (bAddrBoo) {
-      if (validateAddress(trimmedAddress, dispatch, getState)) {
-        if (trimmedAddress.saveAddr) {
-          // if "save this address" is checked, add user information
-          let address = { ...trimmedAddress, user: { userId: user.id }, };
-          addressList.push(address);
-        } else {
-          addressList.push(trimmedAddress);
-        }
-      }
-    }
-  }
-  if (!sAddrBoo || !bAddrBoo) {
-    return false;
-  }
-  let respAddrList;
-  try {
-    respAddrList = await api.post(`/addresses`, addressList);
-  } catch (error) {
-    console.log(error.response?.data?.message);
-    toast.error("There was an error. Please try again.");
-    return false;
-  }
-  // correct below
-  let sAddressArray = [...sAddressList];
-  let bAddressArray = [...bAddressList];
-  for (let address of respAddrList.data) {
-    if (address.shippingAddress) {
-      if (sAddressList.length > 0) {
-        sAddressArray = await updateAddressList(sAddressArray, address);
-        console.log(sAddressArray);
-      } else {
-        sAddressArray = [address];
-      }
-      dispatch({ type: "SET_SELECTED_SADDRESS", payload: address.addressId });
-      dispatch({ type: "STORE_SADDRESSLIST", payload: sAddressArray });
-    } else {
-      if (bAddressList.length > 0) {
-        bAddressArray = await updateAddressList(bAddressArray, address);
-      } else {
-        bAddressArray = [address];
-      }
-      dispatch({ type: "SET_SELECTED_BADDRESS", payload: address.addressId });
-      dispatch({ type: "STORE_BADDRESSLIST", payload: bAddressArray });
-    }
-  }
-  dispatch({ type: "CLEAR_TEMP_SHIPPING_ADDRESS" });
-  dispatch({ type: "CLEAR_TEMP_BILLING_ADDRESS" });
-  localStorage.setItem("auth", JSON.stringify(getState().auth));
-  return true;
+export const validateAddressData = (isSAddr, address) => async (dispatch, getState) => {
+  let addrBoo;
+  const type = isSAddr ? "STORE_TEMP_SHIPPING_ADDRESS" : "STORE_TEMP_BILLING_ADDRESS";
+  const trimmedAddress = await trimAddressFields(address);
+  dispatch({ type: type, payload: trimmedAddress }); 
+  // if the same address has been registered, set error and select the address.
+  addrBoo = await checkForDuplicateAddress(trimmedAddress, dispatch, getState);
+  addrBoo = await validateAddress(trimmedAddress, dispatch, getState);
+  return addrBoo;
 }
 
 export const clearFieldErrors = (addressField, isSAddr) => async (dispatch, getState) => {
@@ -706,7 +518,7 @@ export const clearFieldErrors = (addressField, isSAddr) => async (dispatch, getS
 
 /** Store addresses in Redux. */
 export const storeTempAddress = (address) => async (dispatch, getState) => {
-  address.shippingAddress
+  address.shippingAddr
     ? dispatch({ type: "STORE_TEMP_SHIPPING_ADDRESS", payload: address })
     : dispatch({ type: "STORE_TEMP_BILLING_ADDRESS", payload: address });
   localStorage.setItem("auth", JSON.stringify(getState().auth));
@@ -718,7 +530,7 @@ export const storeTempAddress = (address) => async (dispatch, getState) => {
 export const deleteAddress =
   (sAddr, id, toast) => async (dispatch, getState) => {
     try {
-      await api.delete(`/addresses/${Number(id)}`);
+      await api.put(`/addresses/delete/${id}`);
     } catch (error) {
       console.log(error.response?.data?.message);
     }
@@ -730,16 +542,14 @@ export const deleteAddress =
     });
     // if selected address has been deleted,
     // set the next address in the list as selected address
-    if (sAddr && selectedSAddrId === Number(id)) {
+    let type = sAddr ? "SET_SELECTED_SADDRESS" : "SET_SELECTED_BADDRESS";
+    let selectedAddrId = sAddr ? selectedSAddrId : selectedBAddrId;
+    if (selectedAddrId === Number(id)) {
       let newSelectedAddrId = newList.length > 0 ? newList[0].addressId : 0;
-      dispatch({ type: "SET_SELECTED_SADDRESS", payload: newSelectedAddrId });
+      dispatch({ type: type, payload: newSelectedAddrId });
     }
-    if (!sAddr && selectedBAddrId === Number(id)) {
-      let newSelectedAddrId = newList.length > 0 ? newList[0].addressId : 0;
-      dispatch({ type: "SET_SELECTED_BADDRESS", payload: newSelectedAddrId });
-    }
-    let type = sAddr ? "STORE_SADDRESSLIST" : "STORE_BADDRESSLIST";
-    dispatch({ type: type, payload: newList });
+    let storeAddrType = sAddr ? "STORE_SADDRESSLIST" : "STORE_BADDRESSLIST";
+    dispatch({ type: storeAddrType, payload: newList });
     toast.success("The address was deleted.");
     localStorage.setItem("auth", JSON.stringify(getState().auth));
   };
@@ -756,12 +566,48 @@ export const changeSelectedAddr =
     if (isSAddr) {
       dispatch({ type: "SET_SELECTED_SADDRESS", payload: selectedAddrId });
       dispatch({ type: "CLEAR_SADDRESS_ERRORS" });
+      if (selectedAddrId === 0) {
+        dispatch({ type: "SET_EDITED_S_ADDR_ID", payload: selectedAddrId });
+      } else {
+        dispatch({ type: "SET_EDITED_S_ADDR_ID", payload: null });
+      }
     } else {
       dispatch({ type: "SET_SELECTED_BADDRESS", payload: selectedAddrId });
       dispatch({ type: "CLEAR_BADDRESS_ERRORS" });
+      if (selectedAddrId === -1) {
+        dispatch({ type: "SET_EDITED_B_ADDR_ID", payload: selectedAddrId });
+      } else {
+        dispatch({ type: "SET_EDITED_B_ADDR_ID", payload: null });
+      }
     }
     localStorage.setItem("auth", JSON.stringify(getState().auth));
   };
+
+export const setEditedAddrId =
+  (isSAddr, editedAddrId) => async (dispatch, getState) => {
+  if (isSAddr) {
+    dispatch({ type: "SET_EDITED_S_ADDR_ID", payload: editedAddrId });
+    dispatch({ type: "SET_SELECTED_SADDRESS", payload: editedAddrId });
+    dispatch({ type: "CLEAR_SADDRESS_ERRORS" });
+  } else {
+    dispatch({ type: "SET_EDITED_B_ADDR_ID", payload: editedAddrId });
+    dispatch({ type: "SET_SELECTED_BADDRESS", payload: editedAddrId });
+    dispatch({ type: "CLEAR_BADDRESS_ERRORS" });
+  }
+  localStorage.setItem("auth", JSON.stringify(getState().auth));
+}
+
+export const cancelEditAddress =
+  (isSAddr) => async (dispatch, getState) => {
+  if (isSAddr) {
+    dispatch({ type: "SET_EDITED_S_ADDR_ID", payload: null });
+    dispatch({ type: "CLEAR_SADDRESS_ERRORS" });
+  } else {
+    dispatch({ type: "SET_EDITED_B_ADDR_ID", payload: null });
+    dispatch({ type: "CLEAR_BADDRESS_ERRORS" });
+  }
+  localStorage.setItem("auth", JSON.stringify(getState().auth));
+}
 
 export const clearAddressData = () => async (dispatch, getState) => {
   dispatch({ type: "CLEAR_BADDRESS_ERRORS" });
@@ -880,7 +726,6 @@ export const postReview =
 export const fetchReviews = () => async (dispatch, getState) => {
   try {
     let { data } = await api.get(`/public/reviews`);
-    console.log(data);
     dispatch({
       type: "STORE_REVIEWS",
       payload: data,
@@ -926,3 +771,21 @@ export const deleteDuplicateAddressError = (isSAddr) => async (dispatch, getStat
     localStorage.setItem("auth", JSON.stringify(getState().auth));
   }
 }
+
+export const setModalContentAndOpen = (contentType, content, cancelBtnText) => (dispatch) => {
+  dispatch({ type: "SET_CONTENT", payload: { type: contentType, content: content, cancelBtnText: cancelBtnText } });
+  dispatch({ type: "OPEN_MODAL" });
+}
+
+export const setModalProceed = (proceed) => async (dispatch) => {
+  dispatch({ type: "SET_PROCEED", payload: proceed, });
+}
+
+export const setNextEditedSAddrId = (addressId) => async (dispatch) => {
+  dispatch({ type: "SET_NEXT_ED_SADDR_ID", payload: addressId, });
+}
+
+export const setNextEditedBAddrId = (addressId) => async (dispatch) => {
+  dispatch({ type: "SET_NEXT_ED_BADDR_ID", payload: addressId, });
+}
+

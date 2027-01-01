@@ -12,13 +12,13 @@ const ProductCard = ({
   id,
   productName,
   price,
-  quantity,
+  stock,
   imagePath,
   category,
 }) => {
   const [qty, setQty] = useState(1);
   const dispatch = useDispatch();
-  const isAvailable = quantity && Number(quantity) > 0;
+  const isAvailable = stock && Number(stock) > 0;
   const addToCart = (id) => {
     dispatch(updateCartAddQty(id, Number(qty), toast));
   };

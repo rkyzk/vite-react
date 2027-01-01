@@ -18,12 +18,11 @@ import AuthModal from "./components/auth/AuthModal";
 import { closeModal } from "./store/actions";
 import { useSelector } from "react-redux";
 import ContactPage from "./components/contact/ContactPage";
-import ProductImage from "./components/productDetail/ProductImage";
-import MenuColumn from "./components/shared/MenuColumn";
 import PrivateRoute from "./components/PrivateRote";
+import CustomModal from "./components/modal/CustomModal";
 
 function App() {
-  const { open } = useSelector((state) => state.modal);
+  const { open, type } = useSelector((state) => state.modal);
 
   return (
     <>
@@ -49,7 +48,7 @@ function App() {
           <Footer />
         </div>
         <Modal open={open} onClose={closeModal}>
-          <AuthModal />
+          {type !== null ? <CustomModal /> : <AuthModal />}
         </Modal>
       </Router>
       <Toaster position="top-center" duration="4000" />

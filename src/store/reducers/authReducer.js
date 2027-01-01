@@ -12,6 +12,10 @@ const initialState = {
   addrChecked: false,
   selectedSAddrId: 0,
   selectedBAddrId: 0,
+  editedSAddrId: null,
+  editedBAddrId: null,
+  nextEditedSAddrId: null,
+  nextEditedBAddrId: null,
 };
 
 const authReducer = (state = initialState, action) => {
@@ -93,15 +97,15 @@ const authReducer = (state = initialState, action) => {
         selectedSAddrId: 0,
         selectedBAddrId: 0,
       };
-        case "STORE_TEMP_BILLING_ADDRESS":
+    case "STORE_TEMP_BILLING_ADDRESS":
       return {
         ...state,
-        tempBAddress: { ...action.payload, shippingAddress: false },
+        tempBAddress: action.payload,
       };
     case "STORE_TEMP_SHIPPING_ADDRESS":
       return {
         ...state,
-        tempSAddress: { ...action.payload, shippingAddress: true },
+        tempSAddress: action.payload,
       };
     case "CLEAR_TEMP_BILLING_ADDRESS":
       return {
@@ -123,6 +127,31 @@ const authReducer = (state = initialState, action) => {
         ...state,
         bDuplicateAddrErrs: action.payload,
       };
+    case "SET_EDITED_S_ADDR_ID":
+      return {
+        ...state,
+        editedSAddrId: action.payload,
+      };
+    case "SET_EDITED_B_ADDR_ID":
+      return {
+        ...state,
+        editedBAddrId: action.payload,
+      }
+    case "SET_NEXT_ED_SADDR_ID":
+      return {
+        ...state,
+        nextEditedSAddrId: action.payload,
+      }
+    case "SET_NEXT_ED_BADDR_ID":
+      return {
+        ...state,
+        nextEditedBAddrId: action.payload,
+      }
+    case "REMOVE_CLIENT_SECRET":
+      return {
+        ...state,
+        clientSecret: null,
+      }
     default:
       return state;
   }

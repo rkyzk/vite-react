@@ -1,14 +1,18 @@
 import { useSelector, useDispatch } from "react-redux";
 import { getAddress } from "jposta";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
-  sendUpdateAddressReq,
   deleteAddress,
   storeTempAddress,
   clearAddressErrors,
   clearFieldErrors,
-  deleteDuplicateAddressError,
   changeSelectedAddr,
+  setEditedAddrId,
+  setModalContentAndOpen,
+  setModalProceed,
+  setNextEditedSAddrId,
+  setNextEditedBAddrId,
+  cancelEditAddress,
 } from "../../store/actions";
 import styles from "../../styles/AddressForm.module.css";
 import toast from "react-hot-toast";
@@ -19,168 +23,134 @@ import AddressCard from "./AddressCard";
 
 const AddressForm = ({ address, isSAddr }) => {
   const initAddr = {
-    addressId: 0,
+    addressId: null,
     fullname: "",
     defaultAddressFlg: false,
-    shippingAddress: isSAddr,
-    streetAddress1: "",
-    streetAddress2: "",
-    streetAddress3: "",
-    city: "",
-    prefecture: "",
+    shippingAddr: isSAddr,
     postalCode: "",
+    prefecture: "",
+    city: "",
+    district: "",
+    streetAddressLine1: "",
+    streetAddressLine2: "", 
     saveAddr: true,
   };
   const [tempAddress, setTempAddress] = useState(address || initAddr);
-  const { sAddressList, bAddressList, sAddrErrs, bAddrErrs } = useSelector((state) => state.auth);
-  const [editAddr, setEditAddr] = useState(false);
-  const [zip, setZip] = useState("");
+  const { sAddressList, bAddressList, sAddrErrs, bAddrErrs, editedSAddrId, editedBAddrId,
+    selectedSAddressId, selectedBAddressId, nextEditedSAddrId, nextEditedBAddrId } = useSelector((state) => state.auth);
   const [errMsgZip, setErrMsgZip] = useState("");
   const dispatch = useDispatch();
+  const [editAddr, setEditAddr] = useState(false);
+  const { proceed } = useSelector((state) => state.modal);
 
   const clearAddr = () => {
     setTempAddress({
       ...tempAddress,
       prefecture: "",
       city: "",
-      streetAddress1: "",
-      streetAddress2: "",
-      streetAddress3: "",
+      district: "",
+      streetAddressLine1: "",
+      streetAddressLine2: "",
     });
   };
 
-  /**
-   * get addresses
-   */
-  const handleChangeZip = (e) => {
-    setZip(e.target.value);
-    if (e.target.value.length === 7) {
-      fetchAddress(e.target.value)
-    } else {
-      clearAddr();
-    }
-  };
-
-  const fetchAddress = async (zip) => {
-    if (zip === "") setErrMsgZip("Enter zip code.");
-    const res = await getAddress(zip);
+  const fetchAddress = async(postalCode) => {
+    setErrMsgZip("");
+    const res = await getAddress(postalCode);
     if (res === null) {
-      setErrMsgZip("Enter valid zip code.");
+      setErrMsgZip("Enter a valid zip code.");
       clearAddr();
       return;
     }
-    setErrMsgZip("");
-    setTempAddress({
+    setTempAddress((tempAddress) => ({
       ...tempAddress,
-      postalCode: zip,
       prefecture: res.pref,
       city: res.city,
-      streetAddress1: res.area,
-    });
+      district: res.area,
+    }));
   };
-
-  // close the edit form if outside the form is clicked
-  const closeEditForm = useCallback((e) => {
-    if ((isSAddr && !e.target.classList.contains("s-addr")) ||
-        (!isSAddr && !e.target.classList.contains("b-addr"))) {
-      handleCancelEditAddress();
-    }
-  },[]);
 
   const showEditForm = () => {
-    dispatch(changeSelectedAddr(isSAddr, tempAddress.addressId));
-    setZip(tempAddress.postalCode);
-    setEditAddr(true);
+    if ((isSAddr && editedSAddrId) || (!isSAddr && editedBAddrId)) {
+      dispatch(setNextEditedSAddrId(address.addressId)); 
+      openDiscardEditAddressModal(); 
+    } else {
+      dispatch(setEditedAddrId(isSAddr, address.addressId));
+      dispatch(storeTempAddress(tempAddress));
+      setEditAddr(true);
+    }
+  }
+
+  const handleSetEditedAddrId = () => {
+    //dispatch(changeSelectedAddr(isSAddr, address.addressId));
+    if ((isSAddr && nextEditedSAddrId === address.addressId) ||
+        (!isSAddr && nextEditedBAddrId === address.addressId)) {
+        dispatch(setEditedAddrId(isSAddr, address.addressId));
+      if (isSAddr) {
+        dispatch(setNextEditedSAddrId(null)); 
+      } else {
+        dispatch(setNextEditedBAddrId(null)); 
+      }
+      dispatch(storeTempAddress(tempAddress));
+      setEditAddr(true);
+    }
   };
 
-  const handleCheckZip = () => {
-    zip.length !== 7 && setErrMsgZip("Enter 7 digits.");
-    return;
+  const openDiscardEditAddressModal = () => {
+    dispatch(setModalContentAndOpen("discardEditAddress", "Edit you made to the other address will be discarded.", "Cancel"));
+  }
+
+  const handleCheckPostalCode = () => {
+    tempAddress.postalCode.length !== 7 && setErrMsgZip("Enter 7 digits.");
   };
 
   const handleChangeAddress = (e) => {
+    console.log(e.target.name, e.target.value);
     if (e.target.name === "saveAddr" || e.target.name === "defaultAddressFlg") {
-      setTempAddress({
+      setTempAddress((tempAddress) => ({
         ...tempAddress,
         [e.target.name]: !tempAddress[e.target.name],
-      });
+      }));
     } else {
-      if (["fullname", "streetAddress2", "streetAddress3"].includes(e.target.name)) {
+      if (["fullname", "streetAddressLine1", "streetAddressLine2"].includes(e.target.name)) {
         dispatch(clearFieldErrors(e.target.name, isSAddr));
       }
-      setTempAddress({ ...tempAddress, [e.target.name]: e.target.value });
+      setTempAddress((tempAddress) => ({ ...tempAddress, [e.target.name]: e.target.value }));
     }
-  };
-
-  const saveAddress = async () => {
-    let result = await dispatch(sendUpdateAddressReq(tempAddress, toast));
-    if (result) {
-      setEditAddr(false);
+    if (e.target.name === "postalCode" && e.target.value.length === 7) {
+      fetchAddress(e.target.value);
     }
   };
 
   const handleDeleteAddress = () => {
     dispatch(deleteAddress(isSAddr, address.addressId, toast));
-    setTempAddress({ ...initAddr, shippingAddress: isSAddr });
-    setEditAddr(false);
-    dispatch(clearAddressErrors(isSAddr));
-  };
-
-  const handleCancelEditAddress = () => {
-    setTempAddress({ ...address });
-    setEditAddr(false);
-    setErrMsgZip("");
-    dispatch(clearAddressErrors(isSAddr));
+    //dispatch(setEditedAddrId(isSAddr, null));
+    //dispatch(clearAddressErrors(isSAddr));
   };
 
   useEffect(() => {
-    dispatch(storeTempAddress(tempAddress));
+    console.log("address ID: ", address?.addressId);
+    if (!address || address.addressId === null || (isSAddr && editedSAddrId === address.addressId) ||
+        (!isSAddr && editedBAddrId === address?.addressId)) {
+      setEditAddr(true);
+      dispatch(storeTempAddress(tempAddress));
+      console.log("edited addr ", address?.addressId);
+    } else {
+      setEditAddr(false);
+      console.log("not edited ", address?.addressId);
+    }
     //dispatch(deleteDuplicateAddressError(isSAddr));
-    console.log("fired1");
-    console.log(tempAddress.addressId + ", " + tempAddress.defaultAddressFlg);
-  }, [tempAddress, editAddr, isSAddr ? sAddrErrs : bAddrErrs]);
+  }, [tempAddress, editedSAddrId, editedBAddrId, selectedSAddressId, selectedBAddressId]);
 
   useEffect(() => {
     dispatch(clearAddressErrors(isSAddr));
   }, []);
 
   useEffect(() => {
-    if (editAddr) {
-      document.addEventListener("mouseup", closeEditForm);
-    } else {
-      document.removeEventListener("mouseup", closeEditForm);
-    }
-  }, [editAddr, closeEditForm]);
+    if (proceed) handleSetEditedAddrId();
+    dispatch(setModalProceed(false));
+  }, [proceed]);
 
-  useEffect(() => {
-    if (!editAddr) {
-      setTempAddress(address);
-    }
-  },[address, editAddr]);
-
-  const saveButtons = (e) => {
-    return (
-      <div className={`gap-x-1 px-2 ${isSAddr ? "s-addr" : "b-addr"}`}>
-        <button
-          className={`${isSAddr ? "s-addr" : "b-addr"} mt-2 bg-stone-600
-            text-white py-1 px-2 hover:opacity-60 saveBtn`}
-          onClick={() => saveAddress()}
-          style={{ borderRadius: "5px" }}
-          type="button"
-        >
-          Save
-        </button>
-        <button
-          className={`${isSAddr ? "s-addr" : "b-addr"} m-2 bg-stone-600 text-white py-1 px-2
-                    hover:opacity-60`}
-          onClick={() => handleCancelEditAddress()}
-          style={{ borderRadius: "5px" }}
-        >
-          Cancel
-        </button>
-      </div>
-    );
-  };
   const editButtons = () => {
     return (
       <div className="mt-2 flex justify-start gap-x-2">
@@ -188,7 +158,8 @@ const AddressForm = ({ address, isSAddr }) => {
           className={`${styles.EditBtn} h-6.75 text-stone-900 px-1
              hover:bg-neutral-800 hover:text-white`}
           style={{ border: "#555 solid 1px", width: "42px" }}
-          onClick={() => showEditForm(true)}
+          onClick={showEditForm}
+          type="button"
         >
           Edit
         </button>
@@ -196,7 +167,8 @@ const AddressForm = ({ address, isSAddr }) => {
           className={`${styles.EditBtn} h-6.75 text-stone-900 px-1
            hover:bg-neutral-800 hover:text-white`}
           style={{ border: "#555 solid 1px", width: "160px" }}
-          onClick={() => handleDeleteAddress()}
+          onClick={handleDeleteAddress}
+          type="button"
         >
           Delete this address
         </button>
@@ -215,15 +187,16 @@ const AddressForm = ({ address, isSAddr }) => {
             type="radio"
             id="defaultAddressFlg"
             name="defaultAddressFlg"
-            checked={tempAddress.defaultAddressFlg}
+            checked={tempAddress?.defaultAddressFlg}
             onClick={handleChangeAddress}
             className={`${isSAddr ? "s-addr" : "b-addr"}`}
           />
         </label>
-        <span className="mx-1">Set as default address</span>
+        <span className="mx-1">Set this address as default address</span>
       </div>
     );
   };
+
   const saveThisAddrBtn = () => {
     return (
       <div className="mt-1">
@@ -233,13 +206,32 @@ const AddressForm = ({ address, isSAddr }) => {
               type="radio"
               id="saveAddr"
               name="saveAddr"
-              checked={tempAddress.saveAddr}
+              checked={tempAddress?.saveAddr}
               onClick={handleChangeAddress}
               className={`${isSAddr ? "s-addr" : "b-addr"} mt-1 h-3.5`}
             />
-            <span className="leading-5 mx-1">Save this address</span>
+            {address?.addressId === null ?
+             <span className="leading-5 mx-1">Save this address</span> :
+             <span className="leading-5 mx-1">Update this address in my address book</span>
+            }
           </div>
         </label>
+      </div>
+    );
+  };
+
+  const cancelEditButton = () => {
+    return (
+      <div className="mt-2 flex justify-start gap-x-2">
+        <button
+          className={`${styles.EditBtn} h-6.75 text-stone-900 px-1
+             hover:bg-neutral-800 hover:text-white`}
+          style={{ border: "#555 solid 1px" }}
+          onClick={() => dispatch(cancelEditAddress(isSAddr))}
+          type="button"
+        >
+          Cancel Edit
+        </button>
       </div>
     );
   };
@@ -252,7 +244,15 @@ const AddressForm = ({ address, isSAddr }) => {
         className={`${isSAddr ? "s-addr" : "b-addr"}
         ${styles.Form}`}
       >
-        <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col mt-1`}>
+        {((isSAddr && sAddressList?.length >= 5 &&
+         (editedSAddrId in [0, address.addressId] && address?.saveAddr)) ||
+           (!isSAddr && bAddressList?.length >= 5 &&
+          (editedBAddrId in [-1, address.addressId] && address?.saveAddr))) &&
+          (
+           <p className="leading-5" >We store only 5 addresses.
+           Saving another address will delete the last address in the list.</p>
+        )}
+        <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col`}>
           <label
             htmlFor="fullname"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Label}`}
@@ -264,7 +264,7 @@ const AddressForm = ({ address, isSAddr }) => {
             name="fullname"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={tempAddress.fullname}
+            value={tempAddress?.fullname}
             onChange={(e) => handleChangeAddress(e, isSAddr)}
           />
           {((isSAddr && sAddrErrs?.fullname) ||
@@ -279,17 +279,17 @@ const AddressForm = ({ address, isSAddr }) => {
             htmlFor="postalCode"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Label}`}
           >
-            Zip code (no hyphen):
+            Postal code (no hyphen):
           </label>
           <input
             id="postalCode"
             name="postalCode"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={zip}
+            value={tempAddress?.postalCode ?? ""}
+            onChange={(e) => handleChangeAddress(e, isSAddr)}
             maxLength="7"
-            onChange={(e) => handleChangeZip(e)}
-            onBlur={(e) => handleCheckZip(e)}
+            onBlur={() => handleCheckPostalCode()}
           />
           {errMsgZip.length > 0 && (
             <span className="text-sm font-semibold text-red-600 mt-0">
@@ -312,7 +312,7 @@ const AddressForm = ({ address, isSAddr }) => {
             name="prefecture"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={tempAddress.prefecture}
+            value={tempAddress?.prefecture}
           />
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col mt-1`}>
@@ -320,84 +320,83 @@ const AddressForm = ({ address, isSAddr }) => {
             htmlFor="city"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Label}`}
           >
-            City, District:
+            City:
           </label>
           <input
             id="city"
             name="city"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={tempAddress.city}
+            value={tempAddress?.city}
           />
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col`}>
           <label
-            htmlFor="streetAddress1"
+            htmlFor="district"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Label}`}
           ></label>
           <input
-            id="streetAddress1"
-            name="streetAddress1"
+            id="district"
+            name="district"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input} mt-1`}
-            value={tempAddress.streetAddress1}
+            value={tempAddress?.district}
           />
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col mt-1`}>
           <label
-            htmlFor="streetAddress2"
+            htmlFor="streetAddressLine1"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Label}`}
           >
             Street address:
           </label>
           <input
-            id="streetAddress2"
-            name="streetAddress2"
+            id="streetAddressLine1"
+            name="streetAddressLine1"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input}`}
-            value={tempAddress.streetAddress2}
+            value={tempAddress?.streetAddressLine1}
             onChange={(e) => handleChangeAddress(e)}
           />
-          {((isSAddr && sAddrErrs?.streetAddress2) ||
-            (!isSAddr && bAddrErrs?.streetAddress2)) && (
+          {((isSAddr && sAddrErrs?.streetAddressLine1) ||
+            (!isSAddr && bAddrErrs?.streetAddressLine1)) && (
             <span className="text-sm font-semibold text-red-600 mt-0">
-              Street address 1 must be 2-50 characters.
+              Street address line 1 must be 2-50 characters.
             </span>
           )}
         </div>
         <div className={`${isSAddr ? "s-addr" : "b-addr"} flex flex-col`}>
           <label
-            htmlFor="streetAddress3"
+            htmlFor="streetAddressLine2"
             className={`${isSAddr ? "s-addr" : "b-addr"} hidden`}
           ></label>
           <input
-            id="streetAddress3"
-            name="streetAddress3"
+            id="streetAddressLine2"
+            name="streetAddressLine2"
             type="text"
             className={`${isSAddr ? "s-addr" : "b-addr"} ${styles.Input} mt-1`}
-            value={tempAddress.streetAddress3}
+            value={tempAddress?.streetAddressLine2}
             onChange={(e) => handleChangeAddress(e)}
           />
-          {((isSAddr && sAddrErrs?.streetAddress3) ||
-            (!isSAddr && bAddrErrs?.streetAddress3)) && (
+          {((isSAddr && sAddrErrs?.streetAddressLine2) ||
+            (!isSAddr && bAddrErrs?.streetAddressLine2)) && (
             <span className="text-sm font-semibold text-red-600 mt-0">
-              Street address 2 must be below 50 characters.
+              Street address line 2 must be below 50 characters.
             </span>
           )}
         </div>
-        {!editAddr && saveThisAddrBtn()}
-        {((isSAddr && sAddressList?.length > 0) ||
-          (!isSAddr && bAddressList?.length > 0)) && <>{defaultRadioBtn()}</>}
-        {editAddr && saveButtons()}
+        {saveThisAddrBtn()}
+        {defaultRadioBtn()}  
+        {cancelEditButton()}
       </form>
     );
   };
 
   return (
     <>
-      {address && !editAddr ? (
+      {address && !editAddr && address.addressId != null ? (
         <div className="flex-col py-1">
-          <AddressCard address={address} />
+          <AddressCard address={address} className="w-75" />
           {editButtons()}
         </div>
       ) : (

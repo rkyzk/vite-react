@@ -7,18 +7,18 @@ const AddressCard = ({ address }) => {
         <div className={`${styles.Address}`}>
           <span>{address.fullname}</span>
           <span className="block">
-            {address.postalCode.substring(0, 3)}-
-            {address.postalCode.substring(3)}
+            {address.postalCode?.substring(0, 3)}-
+            {address.postalCode?.substring(3)}
           </span>
-          <span className="block">{address.city}</span>
-          <span>
-            {address?.streetAddress1}
-            {address.streetAddress2}
+          <span className="block">
+            {address.city}
+            {address.district}
           </span>
-          {address.streetAddress3 && (
+          <span>{address.streetAddressLine1}</span>
+          {address.streetAddressLine2 && (
             <>
               <br />
-              {address.streetAddress3}
+              {address.streetAddressLine2}
             </>
           )}
         </div>

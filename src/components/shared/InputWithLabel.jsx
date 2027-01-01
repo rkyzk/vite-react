@@ -42,7 +42,7 @@ const InputWithLabel = ({
         maxLength={maxLength}
       />
     )}
-    {id in ["fullname", "streetAddress2", "postalCode"] && errors[id] && (
+    {id in ["fullname", "streetAddressLine1", "postalCode"] && errors[id] && (
       <span className="text-sm font-semibold text-red-600 mt-0">
         {errorMsg}
       </span>

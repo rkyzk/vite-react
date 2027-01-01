@@ -20,11 +20,11 @@ const auth = localStorage.getItem("auth")
   ? JSON.parse(localStorage.getItem("auth"))
   : null;
 
-// const products = [];
-// localStorage.removeItem("products");
-const products = localStorage.getItem("products")
-  ? JSON.parse(localStorage.getItem("products"))
-  : [];
+const products = [];
+localStorage.removeItem("products");
+// const products = localStorage.getItem("products")
+//   ? JSON.parse(localStorage.getItem("products"))
+//   : [];
 
 const reviews = localStorage.getItem("reviews")
   ? JSON.parse(localStorage.getItem("reviews"))
@@ -41,7 +41,7 @@ const errors = localStorage.getItem("errors")
 const initialState = {
   carts: { cart: cartItems },
   auth: auth,
-  products: products,
+  products: [],
   reviews: reviews,
   errors: errors,
 };
